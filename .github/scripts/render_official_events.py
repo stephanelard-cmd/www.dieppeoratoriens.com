@@ -102,35 +102,46 @@ def run_multilingual_generator(site_root: Path) -> None:
 
 
 FR_AGENDA_H1 = "Agenda de Dieppe : manifestations et événements à venir"
-FR_STAY_LINK = (
-    '<p class="notice agenda-stay-link">Vous préparez un séjour à Dieppe ? '
-    'Découvrez <a href="/hebergement.html">le logement face au port</a> '
-    'et consultez <a href="/disponibilites.html">les disponibilités</a>.</p>'
-)
+STAY_LINKS = {
+    "fr": ("Séjournez sur le quai Henri IV, face au port de Dieppe.", "Voir les disponibilités",
+           "Découvrir le logement", "Classement et équipements"),
+    "en": ("Stay on Quai Henri IV, overlooking Dieppe harbour.", "Check availability",
+           "Explore the apartment", "Classification and facilities"),
+    "de": ("Übernachten Sie am Quai Henri IV mit Blick auf den Hafen von Dieppe.", "Verfügbarkeit prüfen",
+           "Unterkunft ansehen", "Klassifizierung und Ausstattung"),
+    "es": ("Alójate en el Quai Henri IV, frente al puerto de Dieppe.", "Consultar disponibilidad",
+           "Ver el alojamiento", "Clasificación y equipamiento"),
+}
 
 
-def add_french_stay_transition(site_root: Path) -> None:
-    """Titre explicite et transition vers le logement sur l’agenda français.
-
-    Appliqué après le générateur multilingue : seule la page française change,
-    les pages anglaise, allemande et espagnole gardent leurs titres traduits.
-    """
-    page_path = site_root / "agenda-dieppe.html"
-    soup = BeautifulSoup(page_path.read_text(encoding="utf-8"), "html.parser")
-    hero = soup.select_one(".page-hero")
-    heading = hero.find("h1") if hero else None
-    if heading is None:
-        raise SystemExit("Titre H1 de l’agenda introuvable.")
-    heading.string = FR_AGENDA_H1
-    for old in hero.select(".agenda-stay-link"):
-        old.decompose()
-    stay = BeautifulSoup(FR_STAY_LINK, "html.parser").p
-    lead = hero.select_one(".lead")
-    if lead is not None:
-        lead.insert_after(stay)
-    else:
-        heading.insert_after(stay)
-    page_path.write_text(str(soup), encoding="utf-8")
+def add_stay_links(site_root: Path) -> None:
+    for language, (intro, availability, accommodation, classification) in STAY_LINKS.items():
+        prefix = "" if language == "fr" else f"/{language}"
+        page_path = site_root / prefix.lstrip("/") / "agenda-dieppe.html"
+        soup = BeautifulSoup(page_path.read_text(encoding="utf-8"), "html.parser")
+        hero = soup.select_one(".page-hero .wrap")
+        heading = hero.find("h1") if hero else None
+        if heading is None:
+            raise SystemExit(f"Titre H1 de l’agenda introuvable : {page_path}")
+        if language == "fr":
+            heading.string = FR_AGENDA_H1
+        for old in hero.select(".agenda-stay-link"):
+            old.decompose()
+        stay = soup.new_tag("div", attrs={"class": "agenda-stay-link"})
+        context = soup.new_tag("p")
+        context.string = intro
+        actions = soup.new_tag("div", attrs={"class": "actions"})
+        for filename, label, style in (
+            ("disponibilites.html", availability, "btn-primary"),
+            ("hebergement.html", accommodation, "btn-outline"),
+            ("classement-equipements.html", classification, "btn-outline"),
+        ):
+            link = soup.new_tag("a", href=f"{prefix}/{filename}", attrs={"class": f"btn {style}"})
+            link.string = label
+            actions.append(link)
+        stay.extend([context, actions])
+        hero.append(stay)
+        page_path.write_text(str(soup), encoding="utf-8")
 
 
 def main() -> int:
@@ -223,7 +234,7 @@ def main() -> int:
     public_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     run_multilingual_generator(args.site_root)
-    add_french_stay_transition(args.site_root)
+    add_stay_links(args.site_root)
     print(f"Agenda public rendu avec {len(events)} événements officiels importés.")
     return 0
 
