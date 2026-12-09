@@ -20,6 +20,7 @@ from bs4 import BeautifulSoup, NavigableString
 BASE = "https://dieppeoratoriens.com"
 DATE = "2026-09-17"
 COPY = json.loads(Path(__file__).with_suffix('.json').read_text(encoding='utf-8'))
+NON_SEARCH_PAGES = {'mentions-legales.html', 'confidentialite.html'}
 PAGES = ('index.html', 'hebergement.html', 'classement-equipements.html', 'informations.html', 'mentions-legales.html')
 
 
@@ -213,6 +214,13 @@ def apply(root):
             }:
                 link['href'] = href.replace(parsed.path, parsed.path[:-10], 1)
                 normalized_links = True
+        if path.name in NON_SEARCH_PAGES:
+            for tag in soup.find_all('meta', attrs={'name': ['robots', 'googlebot']}):
+                tag.decompose()
+            soup.head.append(soup.new_tag('meta', attrs={'name': 'robots', 'content': 'noindex,follow'}))
+            for tag in soup.find_all('link', rel='alternate', hreflang=True):
+                tag.decompose()
+            normalized_links = True
         if soup.select_one('meta[name="classification-source-date"]'):
             if normalized_links:
                 path.write_text(str(soup), encoding='utf-8')
@@ -248,6 +256,9 @@ def apply(root):
         for url in tree.getroot().findall('s:url', ns):
             loc = url.find('s:loc', ns).text
             filename = urlparse(loc).path.rsplit('/',1)[-1] or 'index.html'
+            if filename in NON_SEARCH_PAGES:
+                tree.getroot().remove(url)
+                continue
             if filename in PAGES:
                 modified = url.find('s:lastmod', ns)
                 if modified is None:
@@ -273,7 +284,7 @@ def verify(root):
             assert d['capacity'] in soup.get_text(), path
             assert len(soup.find_all('h1')) == 1, path
             assert len(soup.find_all('link',rel='canonical')) == 1, path
-            assert len(soup.find_all('link',hreflang=True)) == 5, path
+            assert len(soup.find_all('link',hreflang=True)) == (0 if filename in NON_SEARCH_PAGES else 5), path
             if filename in d['meta']:
                 assert soup.title.get_text() == d['meta'][filename][0], path
                 assert soup.find('meta',attrs={'name':'description'})['content'] == d['meta'][filename][1], path
@@ -295,7 +306,16 @@ def verify(root):
         text = path.read_text(encoding='utf-8')
         for private in ('stephaneelard@aol.com', '0612855059', '9 rue du Docteur Leray'):
             assert private not in text, path
-    ET.parse(root / 'sitemap.xml')
+    for lang in COPY:
+        folder = root if lang == 'fr' else root / lang
+        for filename in NON_SEARCH_PAGES:
+            path = folder / filename
+            soup = BeautifulSoup(path.read_text(encoding='utf-8'), 'html.parser')
+            assert [meta['content'] for meta in soup.find_all('meta', attrs={'name': 'robots'})] == ['noindex,follow'], path
+    sitemap = ET.parse(root / 'sitemap.xml')
+    ns = {'s': 'http://www.sitemaps.org/schemas/sitemap/0.9'}
+    assert all(urlparse(loc.text).path.rsplit('/', 1)[-1] not in NON_SEARCH_PAGES
+               for loc in sitemap.findall('s:url/s:loc', ns)), 'Pages légales dans le sitemap'
     print(f'Classification content, languages, metadata, privacy and links verified: {checked} key pages.')
 
 
