@@ -101,7 +101,12 @@ def run_multilingual_generator(site_root: Path) -> None:
     subprocess.run([sys.executable, str(flag_enhancer), str(site_root)], check=True)
 
 
-FR_AGENDA_H1 = "Agenda de Dieppe : manifestations et événements à venir"
+AGENDA_HEADINGS = {
+    "fr": "Agenda de Dieppe : sorties et événements à venir",
+    "en": "What’s on in Dieppe: upcoming events",
+    "de": "Veranstaltungen in Dieppe",
+    "es": "Próximos eventos en Dieppe",
+}
 STAY_LINKS = {
     "fr": ("Séjournez sur le quai Henri IV, face au port de Dieppe.", "Voir les disponibilités",
            "Découvrir le logement", "Classement et équipements"),
@@ -123,8 +128,7 @@ def add_stay_links(site_root: Path) -> None:
         heading = hero.find("h1") if hero else None
         if heading is None:
             raise SystemExit(f"Titre H1 de l’agenda introuvable : {page_path}")
-        if language == "fr":
-            heading.string = FR_AGENDA_H1
+        heading.string = AGENDA_HEADINGS[language]
         for old in hero.select(".agenda-stay-link"):
             old.decompose()
         stay = soup.new_tag("div", attrs={"class": "agenda-stay-link"})

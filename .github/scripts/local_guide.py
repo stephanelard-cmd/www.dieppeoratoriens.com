@@ -549,7 +549,7 @@ def patch_sitemap(root: Path) -> None:
 def refresh_new_page_metadata(root: Path) -> None:
     pages = [
         ("decouvrir-dieppe.html", "Que faire à Dieppe : activités & restaurants | Oratoriens", "Office de Tourisme, activités à pied, excursions et restaurants recommandés autour de l’appartement Oratoriens Henri IV à Dieppe.", schema_for_guide()),
-        ("agenda-dieppe.html", "Agenda Dieppe 2026 : manifestations & événements | Oratoriens", "Calendrier des manifestations à Dieppe et dans les environs : marchés, festivals, sorties nature, patrimoine et événements du quai Henri IV.", schema_for_agenda()),
+        ("agenda-dieppe.html", "Agenda de Dieppe : sorties et événements à venir | Oratoriens", "Calendrier des manifestations à Dieppe et dans les environs : marchés, festivals, sorties nature, patrimoine et événements du quai Henri IV.", schema_for_agenda()),
     ]
     for filename, title, description, schema in pages:
         path = root / filename
@@ -569,7 +569,7 @@ def main() -> int:
         raise SystemExit(f"Racine du site introuvable : {root}")
     if not finalize:
         clone_page(root, "decouvrir-dieppe.html", GUIDE_MAIN, "Que faire à Dieppe : activités & restaurants | Oratoriens", "Office de Tourisme, activités à pied, excursions et restaurants recommandés autour de l’appartement Oratoriens Henri IV à Dieppe.", schema_for_guide())
-        clone_page(root, "agenda-dieppe.html", AGENDA_MAIN, "Agenda Dieppe 2026 : manifestations & événements | Oratoriens", "Calendrier des manifestations à Dieppe et dans les environs : marchés, festivals, sorties nature, patrimoine et événements du quai Henri IV.", schema_for_agenda(), AGENDA_JS)
+        clone_page(root, "agenda-dieppe.html", AGENDA_MAIN, "Agenda de Dieppe : sorties et événements à venir | Oratoriens", "Calendrier des manifestations à Dieppe et dans les environs : marchés, festivals, sorties nature, patrimoine et événements du quai Henri IV.", schema_for_agenda(), AGENDA_JS)
         patch_home(root)
     patch_navigation(root)
     patch_css(root)
