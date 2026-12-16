@@ -108,6 +108,23 @@ def patch_home(soup, d, prefix):
     link = soup.new_tag('a', href=prefix + '/classement-equipements.html')
     link.string = d['titles'][8]
     notice.append(link)
+    # Keep practical links in the visitor's language, including on small screens.
+    labels = {
+        '': ('Préparer votre séjour', 'Voir les photos', 'Accès et informations pratiques', 'Vérifier les disponibilités'),
+        '/en': ('Plan your stay', 'View photos', 'Getting here and practical information', 'Check availability'),
+        '/de': ('Aufenthalt planen', 'Fotos ansehen', 'Anreise und praktische Hinweise', 'Verfügbarkeit prüfen'),
+        '/es': ('Prepara tu estancia', 'Ver fotos', 'Cómo llegar e información práctica', 'Consultar disponibilidad'),
+    }[prefix]
+    links = soup.new_tag('nav', attrs={'aria-label': labels[0], 'class': 'stay-links'})
+    listing = soup.new_tag('ul')
+    for page, label in zip(('galerie', 'informations', 'disponibilites'), labels[1:]):
+        item = soup.new_tag('li')
+        anchor = soup.new_tag('a', href=f'{prefix}/{page}.html')
+        anchor.string = label
+        item.append(anchor)
+        listing.append(item)
+    links.append(listing)
+    notice.insert_after(links)
     kitchen_card = soup.select('.section-alt .card-grid .card')[1]
     replace_text(kitchen_card.p, d['kitchen'])
     soup.main['data-classification'] = DATE
@@ -283,6 +300,11 @@ def verify(root):
             assert soup.main.get('data-classification') == DATE, path
             assert d['capacity'] in soup.get_text(), path
             assert len(soup.find_all('h1')) == 1, path
+            if filename == 'index.html':
+                prefix = '' if lang == 'fr' else '/' + lang
+                assert [a['href'] for a in soup.select('main .stay-links a')] == [
+                    f'{prefix}/{page}.html' for page in ('galerie', 'informations', 'disponibilites')
+                ], path
             assert len(soup.find_all('link',rel='canonical')) == 1, path
             assert len(soup.find_all('link',hreflang=True)) == (0 if filename in NON_SEARCH_PAGES else 5), path
             if filename in d['meta']:
