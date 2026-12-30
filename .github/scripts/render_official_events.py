@@ -162,6 +162,13 @@ MONTHS = {
     "es": ("Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"),
 }
 MAX_MONTH_LINKS = 8
+MONTH_LINKS_JS = (
+    'document.querySelector(".agenda-months").addEventListener("click",(event)=>{'
+    'const link=event.target.closest("a");if(!link)return;'
+    'const month=link.hash.replace("#agenda-","");'
+    'const target=[...document.querySelectorAll(".event-card:not([hidden])")].find((card)=>card.dataset.eventMonth>=month);'
+    'if(target){event.preventDefault();target.scrollIntoView();}});'
+)
 
 
 def year_label(today: date) -> str:
@@ -208,10 +215,11 @@ def add_month_links(soup: BeautifulSoup, language: str, events: list[dict], toda
     months: dict[str, str] = {}
     for card, event in zip(cards, events):
         month = event["start"][:7]
+        card["data-event-month"] = month
+        card["style"] = "scroll-margin-top:110px"  # sous l’en-tête fixe
         if month >= current and event["end"] >= today.isoformat() and month not in months:
             months[month] = f"agenda-{month}"
             card["id"] = months[month]
-            card["style"] = "scroll-margin-top:110px"  # sous l’en-tête fixe
     if len(months) < 2:
         return
     nav = soup.new_tag("nav", attrs={"class": "event-filters agenda-months", "aria-label": AGENDA_COPY[language]["months_label"]})
@@ -221,6 +229,10 @@ def add_month_links(soup: BeautifulSoup, language: str, events: list[dict], toda
         link.string = f"{MONTHS[language][int(number) - 1]} {year}"
         nav.append(link)
     grid.insert_before(nav)
+    # Un filtre peut masquer la carte visée : viser alors la première carte visible du mois, ou du mois suivant.
+    script = soup.new_tag("script")
+    script.string = MONTH_LINKS_JS
+    nav.append(script)
 
 
 def apply_search_copy(site_root: Path, events: list[dict]) -> None:
